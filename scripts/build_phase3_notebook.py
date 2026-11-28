@@ -472,31 +472,44 @@ if final.height:
 display(pl.DataFrame(ablation)) if ablation else display(Markdown('Ablations unavailable.'))
 """)
     md(
-        "## Confusion matrices, calibration and probability distributions\nEach model/view has separate November, December and pooled panels. Reliability bins are ten equal-width intervals with counts. Brier score is mean summed squared error over three classes. Mean soft probabilities differ from argmax class proportions."
+        "## Confusion matrices\nRows are observed classes and columns are predicted classes, ordered minimal, moderate and severe. Each model/view has separate November, December and pooled matrices. Counts use the same frozen predictions as the metric tables."
     )
     code("""holdout_details = [r for r in details if r['evaluation_stage']=='frozen_holdout']
 for r in holdout_details:
     m=r['metrics']
-    fig, axes=plt.subplots(1,3,figsize=(14,3.5))
-    axes[0].imshow(m['confusion_matrix'], cmap='Blues')
-    axes[0].set(xlabel='Predicted class',ylabel='Observed class',title='Confusion matrix',xticks=range(3),yticks=range(3))
+    fig, ax=plt.subplots(figsize=(5,4), layout='constrained')
+    ax.imshow(m['confusion_matrix'], cmap='Blues')
+    labels=['Minimal','Moderate','Severe']
+    ax.set(xlabel='Predicted class',ylabel='Observed class',xticks=range(3),yticks=range(3),xticklabels=labels,yticklabels=labels)
     counts=np.asarray(m['confusion_matrix'])
     for observed in range(3):
         for predicted in range(3):
-            axes[0].text(predicted,observed,format(counts[observed,predicted],','),ha='center',va='center',
+            ax.text(predicted,observed,format(counts[observed,predicted],','),ha='center',va='center',
                 color='white' if counts[observed,predicted] > counts.max()/2 else 'black')
+    ax.set_title(r['model']+'/'+r['feature_view']+' '+r['scored_month']+' frozen holdout')
+    plt.show(); plt.close(fig)
+if not holdout_details:
+    display(Markdown('Confusion matrices unavailable.'))
+""")
+    md(
+        "## Calibration and probability distributions\nReliability bins are ten equal-width intervals with counts. Brier score is mean summed squared error over three classes. Observed proportions, mean predicted probabilities and hard predicted shares describe different properties. The baseline uses CDF-sampled classes; learned models use argmax."
+    )
+    code("""for r in holdout_details:
+    m=r['metrics']
+    fig, axes=plt.subplots(1,2,figsize=(11,4), layout='constrained')
+    labels=['Minimal','Moderate','Severe']
     for c in range(3):
         points=[b for b in m['calibration'] if b['class_id']==c and b['n']>0]
-        axes[1].plot([b['mean_probability'] for b in points],[b['observed_rate'] for b in points],marker='o',label=str(c))
-    axes[1].plot([0,1],[0,1],'k--'); axes[1].legend(title='Class')
-    axes[1].set(xlabel='Mean predicted probability',ylabel='Observed rate',title='Reliability (counts in report)')
+        axes[0].plot([b['mean_probability'] for b in points],[b['observed_rate'] for b in points],marker='o',label=labels[c])
+    axes[0].plot([0,1],[0,1],'k--'); axes[0].legend(title='Class')
+    axes[0].set(xlabel='Mean predicted probability',ylabel='Observed rate',title='Reliability (counts in report)')
     x=np.arange(3)
     for offset,key,label in [(-.25,'observed_proportions','Observed'),(0,'mean_probabilities','Mean probability'),(.25,'predicted_proportions','Predicted share')]:
-        axes[2].bar(x+offset,m.get(key,m['argmax_proportions']),width=.25,label=label)
-    axes[2].set(xticks=x,title='Class distributions'); axes[2].legend(fontsize=8)
+        axes[1].bar(x+offset,m.get(key,m['argmax_proportions']),width=.25,label=label)
+    axes[1].set(xticks=x,xticklabels=labels,ylabel='Proportion',title='Class distributions'); axes[1].legend(fontsize=8)
     fig.suptitle(r['model']+'/'+r['feature_view']+' '+r['scored_month']+' frozen holdout'); plt.show(); plt.close(fig)
 if not holdout_details:
-    display(Markdown('Confusion/calibration/distribution panels unavailable.'))
+    display(Markdown('Calibration/distribution panels unavailable.'))
 """)
     md(
         "## Five origin-airport comparisons\nModels train on the entire eligible network. ATL, DFW, DEN, ORD and LAX are evaluation slices. Counts and missing-class AUC limitations remain explicit."

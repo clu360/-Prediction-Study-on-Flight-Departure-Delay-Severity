@@ -18,8 +18,8 @@ def test_phase4_saved_tables_cover_all_completed_fit_and_class_results():
         cell.source for cell in notebook.cells
     ]
     saved = notebook.cells[0].source
-    assert [cell.id for cell in notebook.cells] == [f"phase4-{i:02}" for i in range(8)]
-    assert len([cell for cell in notebook.cells if cell.cell_type == "code"]) == 4
+    assert [cell.id for cell in notebook.cells] == [f"phase4-{i:02}" for i in range(10)]
+    assert len([cell for cell in notebook.cells if cell.cell_type == "code"]) == 5
     assert "post-holdout" in saved or "previously examined" in saved
     for relative, columns in [
         (
@@ -86,3 +86,28 @@ def test_phase4_saved_tables_cover_all_completed_fit_and_class_results():
         for row in rows:
             assert module.saved_table([row], columns).splitlines()[-1] in saved
     assert module.build() == notebook
+
+
+def test_confusion_matrices_are_separate_from_probability_diagnostics():
+    root = Path(__file__).resolve().parents[1]
+    for name in ["03_classical_models_analysis.ipynb", "04_weather_mlp_analysis.ipynb"]:
+        notebook = json.loads((root / "notebooks" / name).read_text(encoding="utf-8"))
+        sections = {
+            "".join(cell["source"]).splitlines()[0]: notebook["cells"][index + 1]
+            for index, cell in enumerate(notebook["cells"][:-1])
+            if cell["cell_type"] == "markdown"
+        }
+        matrices = sections["## Confusion matrices"]
+        probabilities = sections["## Calibration and probability distributions"]
+        assert matrices["cell_type"] == probabilities["cell_type"] == "code"
+        matrix_code = "".join(matrices["source"])
+        probability_code = "".join(probabilities["source"])
+        assert "confusion_matrix" in matrix_code and "imshow" in matrix_code
+        assert "calibration" not in matrix_code and "mean_probabilities" not in matrix_code
+        assert "confusion_matrix" not in probability_code and "imshow" not in probability_code
+        if name.startswith("03"):
+            assert "calibration" in probability_code and "mean_probabilities" in probability_code
+        else:
+            assert "source_details" in matrix_code and "seed" in matrix_code
+            assert "G1_G2_G3/tuned/MLP-A/6740/11" in matrix_code
+            assert "plot_probability_diagnostics" in probability_code

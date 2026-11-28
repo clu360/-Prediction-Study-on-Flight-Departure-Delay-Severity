@@ -11,7 +11,7 @@ import shutil
 import tempfile
 import nbformat
 from nbclient import NotebookClient
-from prepare_analysis_notebooks import clear_execution, prepare
+from prepare_analysis_notebooks import clear_execution, execution_issues, prepare
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -26,7 +26,7 @@ def count_rows(relative):
         return len(list(csv.DictReader(stream)))
 
 
-def validate(kernel="flight-delay-phase3"):
+def validate(kernel="flight-delay-phase3", publish=False):
     if not prepare(ROOT):
         raise ValueError("Notebook source check failed; see the repair command above")
     expected_rows = {
@@ -120,6 +120,12 @@ def validate(kernel="flight-delay-phase3"):
             if item.output_type == "error"
         ]
         assert not errors
+        if publish:
+            issues = execution_issues(executed)
+            if issues:
+                raise ValueError(f"Cannot publish {name}: {issues}")
+            path.write_bytes(nbformat.writes(executed).encode("utf-8"))
+            saved = executed
         target = output / name.replace(".ipynb", ".executed.ipynb")
         target.write_bytes(nbformat.writes(executed).encode("utf-8"))
         images = sum(
@@ -199,5 +205,6 @@ def validate(kernel="flight-delay-phase3"):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--kernel-name", default="flight-delay-phase3")
+    parser.add_argument("--publish", action="store_true", help="Save verified aggregate outputs in tracked notebooks")
     args = parser.parse_args()
-    validate(args.kernel_name)
+    validate(args.kernel_name, publish=args.publish)

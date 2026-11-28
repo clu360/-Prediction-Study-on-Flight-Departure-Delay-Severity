@@ -42,6 +42,14 @@ python scripts/phase4_build_notebook.py
 python scripts/validate_analysis_notebooks.py
 ```
 
+Confusion matrices have their own code cell in each notebook. Calibration and
+observed/mean-probability/hard-class distributions are together in the following
+section. Weather/MLP matrices include every original and fixed/tuned source-input
+fit, with seeds and holdout periods shown separately. To save newly executed
+aggregate outputs after rebuilding, use
+`python scripts/validate_analysis_notebooks.py --publish`; without `--publish`,
+validation leaves the tracked notebook bytes unchanged.
+
 Validation runs from an isolated checkout containing public aggregates only. Fresh rendered verification copies are saved under ignored `data/model_outputs/analysis_notebook_checks/`; tracked notebooks may retain reviewed aggregate outputs and contain no private data. [Coverage and execution evidence](../reports/analysis_notebook_coverage.json) records published-file and verification-output hashes and completed-run counts.
 
 The source-input detail aggregate can be regenerated from existing private frozen predictions using `python scripts/export_source_mlp_details.py`. It checks the existing 24 fits and 72 per-seed metric records, without training or changing headline results. Weather, weighting, representation and the CDF baseline amendments retain their documented exploratory/post-holdout scope.

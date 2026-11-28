@@ -311,6 +311,38 @@ Fixed fits retain [256,128] widths, dropout 0.3, learning rate 0.0003 and one ep
 def complete(notebook):
     notebook.cells[0].source += "\n\n" + complete_saved_results()
     notebook.cells[1].source += "\nsource_reports = repo / 'reports/mlp_source'\n"
+    notebook.cells[1].source += """
+import numpy as np
+
+def plot_probability_diagnostics(records, title):
+    if not records:
+        return
+    fig, axes = plt.subplots(3, 2, figsize=(17, 12))
+    labels = ['Minimal', 'Moderate', 'Severe']
+    x = np.arange(len(records))
+    for class_id, label in enumerate(labels):
+        for identity, values in records:
+            bins = [b for b in values['calibration'] if b['class_id'] == class_id and b['n']]
+            axes[class_id, 0].plot([b['mean_probability'] for b in bins],
+                [b['observed_rate'] for b in bins], marker='.', label=identity)
+        axes[class_id, 0].plot([0, 1], [0, 1], 'k--')
+        axes[class_id, 0].set(title=label + ': calibration',
+            xlabel='Mean predicted probability', ylabel='Observed fraction')
+        for offset, field, name in [(-.25, 'observed_proportions', 'Observed'),
+                                    (0, 'mean_probabilities', 'Mean probability'),
+                                    (.25, 'argmax_proportions', 'Argmax share')]:
+            axes[class_id, 1].bar(x + offset,
+                [values[field][class_id] for _, values in records], width=.25, label=name)
+        axes[class_id, 1].set(title=label + ': probability and class distributions',
+            ylabel='Proportion', xticks=x, xticklabels=[name for name, _ in records])
+        axes[class_id, 1].tick_params(axis='x', labelrotation=90, labelsize=7)
+    axes[0, 1].legend(fontsize=8)
+    handles, names = axes[0, 0].get_legend_handles_labels()
+    fig.legend(handles, names, loc='lower center', ncols=4, fontsize=7)
+    fig.suptitle(title)
+    fig.tight_layout(rect=(0, .08, 1, .96))
+    plt.show(); plt.close(fig)
+"""
     notebook.cells[3].source += """
 display(Markdown('### Complete original Phase IV per-seed and subgroup metrics'))
 all_phase4 = csv_rows(phase4 / 'metrics_summary.csv')
@@ -366,24 +398,14 @@ for study, collection in [('Original Phase IV', details), ('Source-input follow-
                 f1=values['f1'][index], support=values['support'][index]))
 display(Markdown('### All classes, seeds and holdout periods'))
 table(class_rows, ['study','regime','arm','seed','month','severity','precision','recall','f1','support'])
-if source_details:
-    fig, axes = plt.subplots(1, 2, figsize=(12, 5), layout='constrained')
-    for key, values in sorted(source_details.items()):
-        view, regime, arm, seed, month = key.split('/')
-        if seed != '6740' or month != 'pooled': continue
-        label = arm + '/' + regime
-        bins = [r for r in values['calibration'] if r['class_id'] == 2 and r['n']]
-        axes[0].plot([r['mean_probability'] for r in bins], [r['observed_rate'] for r in bins], marker='.', label=label)
-        curve = values.get('severe_pr_curve', [])
-        if curve:
-            recall, precision = zip(*curve)
-            axes[1].plot(recall, precision, label=label)
-    axes[0].plot([0, 1], [0, 1], color='gray', linestyle=':')
-    axes[0].set(xlabel='Mean severe probability', ylabel='Observed severe fraction')
-    axes[1].set(xlabel='Severe recall', ylabel='Severe precision')
-    axes[1].legend(fontsize='small')
-    fig.suptitle('Source-input comparisons: prespecified seed 6740 (all seed scores above)')
-    plt.show(); plt.close(fig)
+for regime in ['fixed', 'tuned']:
+    for month in ['11', '12', 'pooled']:
+        records = [('/'.join(key.split('/')[2:4]), values)
+                   for key, values in sorted(source_details.items())
+                   if key.split('/')[1] == regime and key.split('/')[-1] == month]
+        plot_probability_diagnostics(records,
+            'Source-input MLP / ' + regime + ' / ' + month + ' frozen holdout (separate seeds)')
+
 """
     notebook.cells[7].source += """
 display(Markdown('### Original Phase IV verification evidence'))
@@ -413,6 +435,78 @@ if manifest_path.exists():
     table(curve_rows, ['regime','arm','seed','epoch','train_loss'])
     print('Source-input fit status:', source_manifest['status'], source_manifest['completed'], '/', source_manifest['expected'])
 """
+    notebook.cells[4:4] = [
+        nbf.v4.new_markdown_cell("""## Confusion matrices
+
+Rows are observed classes; columns are predicted classes, ordered minimal,
+moderate and severe. Every original Phase IV and fixed/tuned source-input fit
+has its own November, December and pooled matrix. Seed columns are separate
+models, not an ensemble or a sum across repeated observations.
+
+The first matrix highlights tuned source-input MLP-A, G1+G2+G3, seed 6740,
+November 2025 frozen holdout. This is a specified reporting example, not a new
+holdout-based model-selection decision."""),
+        nbf.v4.new_code_cell("""details_path = phase4 / 'metric_details.json'
+details = json.loads(details_path.read_text(encoding='utf-8')) if details_path.exists() else {}
+source_detail_path = source_reports / 'metric_details.json'
+source_details = json.loads(source_detail_path.read_text(encoding='utf-8')) if source_detail_path.exists() else {}
+focus_key = 'G1_G2_G3/tuned/MLP-A/6740/11'
+focus = source_details.get(focus_key)
+if focus:
+    display(Markdown('### Tuned source-input MLP-A / G1+G2+G3 / seed 6740 / November frozen holdout'))
+    counts = np.asarray(focus['confusion_matrix'])
+    assert np.array_equal(counts.sum(axis=1), focus['support'])
+    fig, ax = plt.subplots(figsize=(6, 5), layout='constrained')
+    ax.imshow(counts, cmap='Blues')
+    ax.set(title='MLP-A tuned / G1+G2+G3 / seed 6740 / November 2025',
+        xlabel='Predicted class', ylabel='Observed class', xticks=range(3), yticks=range(3),
+        xticklabels=['Minimal','Moderate','Severe'], yticklabels=['Minimal','Moderate','Severe'])
+    for observed in range(3):
+        for predicted in range(3):
+            ax.text(predicted, observed, format(counts[observed, predicted], ','), ha='center', va='center',
+                color='white' if counts[observed, predicted] > counts.max()/2 else 'black')
+    plt.show(); plt.close(fig)
+    table([dict(severity=label, precision=focus['precision'][i], recall=focus['recall'][i],
+                f1=focus['f1'][i], support=focus['support'][i])
+           for i, label in enumerate(['Minimal','Moderate','Severe'])],
+          ['severity','precision','recall','f1','support'])
+    table([dict(seed=6740, month='2025-11', accuracy=focus['accuracy'], macro_f1=focus['macro_f1'],
+                log_loss=focus['log_loss'], brier=focus['brier'])],
+          ['seed','month','accuracy','macro_f1','log_loss','brier'])
+display(Markdown('### Complete comparisons: separate seeds and holdout periods'))
+matrix_groups = {}
+for key, values in sorted(details.items()):
+    arm, seed, month, subgroup = key.split('/')
+    if subgroup == 'overall':
+        matrix_groups.setdefault(('Original Phase IV', arm), {})[month, seed] = values
+for key, values in sorted(source_details.items()):
+    view, regime, arm, seed, month = key.split('/')
+    matrix_groups.setdefault(('Source inputs: ' + view + '/' + regime, arm), {})[month, seed] = values
+for (study, arm), records in matrix_groups.items():
+    seeds = sorted({seed for _, seed in records})
+    periods = ['11', '12', 'pooled']
+    fig, axes = plt.subplots(3, len(seeds), squeeze=False,
+        figsize=(4.2 * len(seeds), 10), layout='constrained')
+    for row, month in enumerate(periods):
+        for col, seed in enumerate(seeds):
+            values = records[month, seed]
+            counts = np.asarray(values['confusion_matrix'])
+            assert np.array_equal(counts.sum(axis=1), values['support'])
+            ax = axes[row, col]
+            ax.imshow(counts, cmap='Blues')
+            ax.set(title=month + ' / seed ' + seed, xlabel='Predicted class', ylabel='Observed class',
+                xticks=range(3), yticks=range(3),
+                xticklabels=['Minimal','Moderate','Severe'], yticklabels=['Minimal','Moderate','Severe'])
+            for observed in range(3):
+                for predicted in range(3):
+                    ax.text(predicted, observed, format(counts[observed, predicted], ','),
+                        ha='center', va='center', fontsize=8,
+                        color='white' if counts[observed, predicted] > counts.max()/2 else 'black')
+    fig.suptitle(study + ' / ' + arm + ' / frozen holdout')
+    plt.show(); plt.close(fig)
+if not matrix_groups:
+    print('Verified confusion matrices are unavailable.')"""),
+    ]
     for i, cell in enumerate(notebook.cells):
         cell.id = f"phase4-{i:02}"
     return notebook
@@ -502,29 +596,20 @@ table([r for r in seed_summary if r['subgroup'] == 'overall'],
 comparisons = csv_rows(phase4 / 'model_contrasts.csv')
 if comparisons:
     table(comparisons, ['month', 'arm', 'reference', 'metric', 'raw_difference'])"""),
-            markdown("""## Severe risk and paired contrasts
+            markdown("""## Calibration and probability distributions
 
 Calibration compares mean severe probability with observed severe frequency within each bin. The argmax severe share is the proportion classified as severe. The precision–recall curves are saved numerical aggregates. Factorial contrasts are raw model-minus-comparator differences, including for log loss."""),
             code("""details_path = phase4 / 'metric_details.json'
 details = json.loads(details_path.read_text(encoding='utf-8')) if details_path.exists() else {}
-pooled = {key: values for key, values in details.items() if key.endswith('/pooled/overall')}
-if pooled:
-    fig, axes = plt.subplots(1, 2, figsize=(12, 5), layout='constrained')
-    for key, values in sorted(pooled.items()):
-        label = '/'.join(key.split('/')[:2])
-        bins = [r for r in values['calibration'] if r['class_id'] == 2 and r['n']]
-        axes[0].plot([r['mean_probability'] for r in bins], [r['observed_rate'] for r in bins], label=label)
-        curve = values.get('severe_pr_curve', [])
-        if curve:
-            recall, precision = zip(*curve)
-            axes[1].plot(recall, precision, label=label)
-    axes[0].plot([0, 1], [0, 1], color='gray', linestyle=':')
-    axes[0].set(xlabel='Mean severe probability', ylabel='Observed severe fraction')
-    axes[1].set(xlabel='Severe recall', ylabel='Severe precision')
-    axes[1].legend(fontsize='small')
-    plt.show()
-else:
-    print('Verified severe-risk traces are pending.')
+if focus:
+    plot_probability_diagnostics([('MLP-A/tuned/6740', focus)],
+        'Tuned source-input MLP-A / G1+G2+G3 / seed 6740 / November 2025 frozen holdout')
+for month in ['11', '12', 'pooled']:
+    records = [('/'.join(key.split('/')[:2]), values)
+               for key, values in sorted(details.items())
+               if key.endswith('/' + month + '/overall')]
+    plot_probability_diagnostics(records,
+        'Original Phase IV / ' + month + ' frozen holdout (separate seeds)')
 
 contrasts = csv_rows(phase4 / 'factorial_contrasts.csv')
 table([r for r in contrasts if r['subgroup'] == 'overall' and r['month'] == 'pooled'
