@@ -314,8 +314,34 @@ def complete(notebook):
     notebook.cells[1].source += """
 import numpy as np
 
+def plot_single_model_diagnostics(values, title):
+    labels = ['Minimal', 'Moderate', 'Severe']
+    colors = ['tab:blue', 'tab:orange', 'tab:green']
+    fig, axes = plt.subplots(1, 2, figsize=(12, 4), layout='constrained')
+    for class_id, (label, color) in enumerate(zip(labels, colors)):
+        bins = [b for b in values['calibration'] if b['class_id'] == class_id and b['n']]
+        axes[0].plot([b['mean_probability'] for b in bins],
+            [b['observed_rate'] for b in bins], marker='o', color=color, label=label)
+    axes[0].plot([0, 1], [0, 1], 'k--')
+    axes[0].set(title='Calibration: all three severity classes',
+        xlabel='Mean predicted probability', ylabel='Observed fraction', xlim=(0, 1), ylim=(0, 1))
+    axes[0].legend(title='Severity class')
+    x = np.arange(3)
+    for offset, field, name, color in [(-.25, 'observed_proportions', 'Observed', colors[0]),
+                                      (0, 'mean_probabilities', 'Mean probability', colors[1]),
+                                      (.25, 'argmax_proportions', 'Argmax share', colors[2])]:
+        axes[1].bar(x + offset, values[field], width=.25, color=color, label=name)
+    axes[1].set(title='Probability and class distributions', ylabel='Proportion',
+        xticks=x, xticklabels=labels, ylim=(0, 1))
+    axes[1].legend(title='Measure')
+    fig.suptitle(title)
+    plt.show(); plt.close(fig)
+
 def plot_probability_diagnostics(records, title):
     if not records:
+        return
+    if len(records) == 1:
+        plot_single_model_diagnostics(records[0][1], title)
         return
     fig, axes = plt.subplots(3, 2, figsize=(17, 12))
     labels = ['Minimal', 'Moderate', 'Severe']

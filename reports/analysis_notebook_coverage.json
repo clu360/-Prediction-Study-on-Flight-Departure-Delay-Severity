@@ -78,20 +78,20 @@
   "notebooks": [
     {
       "code_cells": 11,
-      "executed_sha256": "8d85bd94a9286d15bbca8676f5349d635401375834c897c2f0a7525619953077",
+      "executed_sha256": "0ec7cce42655a2f9f5157aa6fbfbb8b15013c13fc54b181d70dcc3635b52459a",
       "figures": 83,
       "notebook": "notebooks/03_classical_models_analysis.ipynb",
       "published_output_count": 106,
-      "source_sha256": "8d85bd94a9286d15bbca8676f5349d635401375834c897c2f0a7525619953077",
+      "source_sha256": "0ec7cce42655a2f9f5157aa6fbfbb8b15013c13fc54b181d70dcc3635b52459a",
       "tracebacks": 0
     },
     {
       "code_cells": 5,
-      "executed_sha256": "74107f1909a620d00b235811aa1f34babf49d2e45c41c32e0505e1e01b004836",
+      "executed_sha256": "1326bec86f0885cebf635f2f1d94c871bf306246acd1fcb272eafbbda36ea2c0",
       "figures": 27,
       "notebook": "notebooks/04_weather_mlp_analysis.ipynb",
       "published_output_count": 78,
-      "source_sha256": "74107f1909a620d00b235811aa1f34babf49d2e45c41c32e0505e1e01b004836",
+      "source_sha256": "1326bec86f0885cebf635f2f1d94c871bf306246acd1fcb272eafbbda36ea2c0",
       "tracebacks": 0
     }
   ],
