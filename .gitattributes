@@ -7,6 +7,7 @@
 *.yml text eol=lf
 *.toml text eol=lf
 *.csv text eol=lf
+.githooks/* text eol=lf
 # The supplied Markdown specification uses intentional two-space hard breaks.
 docs/phase1_specification.md whitespace=-blank-at-eol
 # Aggregate provenance records include SHA-256 byte hashes. Preserve their

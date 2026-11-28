@@ -1,5 +1,30 @@
 # Analysis notebooks
 
+After running either tracked notebook in VS Code, prepare it before committing:
+
+```sh
+python scripts/prepare_analysis_notebooks.py --write
+python scripts/prepare_analysis_notebooks.py
+```
+
+The first command saves the exact executed notebook under ignored
+`data/model_outputs/analysis_notebook_checks/` before clearing outputs, counters,
+execution timing and widget state. It preserves all code and Markdown, including
+saved result tables. Review and stage the cleaned notebook afterward. The second
+command checks without modifying files. It also runs early in CI; CI still runs
+the full tests and executes both notebooks again against public aggregates.
+
+To enable the supplied local commit guard once per clone:
+
+```sh
+git config core.hooksPath .githooks
+```
+
+The hook checks the actual staged notebook blobs and rejects saved execution
+artifacts with the repair command. It never automatically stages files. A clean
+working copy does not fix an already-staged executed notebook: run `git add` again
+after cleaning. Keep interactive rendered copies under ignored `data/`.
+
 | Notebook | Completed study coverage |
 |---|---|
 | [03 classical models](03_classical_models_analysis.ipynb) | All Phase III classical configurations, screening and selected development results, monthly/pooled holdouts, class/airport/calibration/importance results, the CDF baseline revision and verification scope |

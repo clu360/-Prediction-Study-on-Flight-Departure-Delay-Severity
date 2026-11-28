@@ -11,6 +11,7 @@ import shutil
 import tempfile
 import nbformat
 from nbclient import NotebookClient
+from prepare_analysis_notebooks import prepare
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -26,6 +27,8 @@ def count_rows(relative):
 
 
 def validate(kernel="flight-delay-phase3"):
+    if not prepare(ROOT):
+        raise ValueError("Notebook source check failed; see the repair command above")
     expected_rows = {
         "reports/phase3/metrics_summary.csv": 780,
         "reports/phase4/metrics_summary.csv": 546,
@@ -97,7 +100,8 @@ def validate(kernel="flight-delay-phase3"):
         path = ROOT / "notebooks" / name
         source = nbformat.read(path, as_version=4)
         code = [cell for cell in source.cells if cell.cell_type == "code"]
-        assert all(not cell.outputs and cell.execution_count is None for cell in code)
+        if not all(not cell.outputs and cell.execution_count is None for cell in code):
+            raise ValueError(f"Execution artifacts appeared after preflight: {path}")
         assert all(
             ".fit(" not in cell.source and "fit_transform" not in cell.source
             for cell in code

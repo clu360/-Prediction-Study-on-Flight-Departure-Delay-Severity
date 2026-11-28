@@ -198,14 +198,18 @@ def execute_arm(inputs, arm, seed, device="cpu"):
             estimator = mlp.create(len(transformer.feature_names_out_), protocol["candidate"], seed,
                                    inputs.mlp["threads"], device)
             estimator.load_state_dict(mlp.torch.load(root / "model.pt", map_location=device, weights_only=True))
-            get_sha = lambda: mlp.state_sha(estimator)
-            predict = lambda X: mlp.predict(estimator, X, inputs.mlp["batch_size"], device)
+            def get_sha():
+                return mlp.state_sha(estimator)
+
+            def predict(X):
+                return mlp.predict(estimator, X, inputs.mlp["batch_size"], device)
         else:
             from ..models.xgboost import create
 
             estimator = create(protocol["params"], seed, protocol["threads"])
             estimator.load_model(root / "model.ubj")
-            get_sha = lambda: booster_hash(estimator)
+            def get_sha():
+                return booster_hash(estimator)
             predict = estimator.predict_proba
         for month in HOLDOUT:
             key = f"month-{month}"

@@ -1,0 +1,9 @@
+#!/bin/sh
+# Check the exact staged notebooks; never silently rewrite or stage user work.
+if [ -x .venv/Scripts/python.exe ]; then
+    exec .venv/Scripts/python.exe scripts/prepare_analysis_notebooks.py --staged
+elif [ -x .venv/bin/python ]; then
+    exec .venv/bin/python scripts/prepare_analysis_notebooks.py --staged
+else
+    exec python scripts/prepare_analysis_notebooks.py --staged
+fi
