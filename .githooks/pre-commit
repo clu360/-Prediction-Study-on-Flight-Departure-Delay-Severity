@@ -1,5 +1,5 @@
 #!/bin/sh
-# Check the exact staged notebooks; never silently rewrite or stage user work.
+# Check staged public results for errors/private content; preserve saved outputs.
 if [ -x .venv/Scripts/python.exe ]; then
     exec .venv/Scripts/python.exe scripts/prepare_analysis_notebooks.py --staged
 elif [ -x .venv/bin/python ]; then

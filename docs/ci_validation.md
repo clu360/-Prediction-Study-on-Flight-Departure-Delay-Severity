@@ -1,5 +1,20 @@
 # Notebook and CI validation
 
+## Current policy: publish executed aggregate results
+
+The user subsequently requested committing the executed analysis notebooks.
+Reviewed public aggregate outputs and execution counters are now permitted.
+`prepare_analysis_notebooks.py` and the staged-file hook preserve these outputs
+while rejecting saved errors, incomplete execution, obvious private paths and
+credential patterns, and unreviewed widget state. Clearing outputs is optional.
+The former cleared-source requirement below describes the historical failure,
+not the current publication policy.
+
+CI still runs the entire test suite and independently executes both notebooks
+against public aggregates using cleared in-memory copies. It never trusts saved
+outputs as proof of execution or rewrites tracked files to pass a check. Coverage
+reports hash the published notebook and separate fresh verification copy.
+
 ## November 28 notebook failure
 
 The [failed run for `0263627`](https://github.com/clu360/-Prediction-Study-on-Flight-Departure-Delay-Severity/actions/runs/46189355343)

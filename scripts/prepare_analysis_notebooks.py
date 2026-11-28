@@ -1,4 +1,4 @@
-"""Check source notebooks, or explicitly archive and clear execution artifacts.
+"""Check publishable notebooks, or optionally archive and clear execution artifacts.
 
 Uses only the standard library so the staged-file hook works before installing
 the modeling dependencies. Never rebuilds cells or changes scientific results.
@@ -9,6 +9,7 @@ import copy
 from datetime import datetime, timezone
 import json
 from pathlib import Path
+import re
 import subprocess
 
 
@@ -21,16 +22,27 @@ NOTEBOOKS = (
 
 def execution_issues(notebook):
     issues = []
+    code = [cell for cell in notebook["cells"] if cell["cell_type"] == "code"]
+    executed = any(cell.get("outputs") or cell.get("execution_count") is not None for cell in code)
     for index, cell in enumerate(notebook["cells"], 1):
         if cell["cell_type"] == "code":
-            if cell.get("outputs"):
-                issues.append(f"cell {index}: saved execution outputs")
-            if cell.get("execution_count") is not None:
-                issues.append(f"cell {index}: saved execution count")
-            if "execution" in cell.get("metadata", {}):
-                issues.append(f"cell {index}: execution timing metadata")
+            count = cell.get("execution_count")
+            if executed and (type(count) is not int or count < 1):
+                issues.append(f"cell {index}: incomplete saved execution")
+            for output in cell.get("outputs", []):
+                if output.get("output_type") == "error":
+                    issues.append(f"cell {index}: saved execution error")
     if "widgets" in notebook.get("metadata", {}):
-        issues.append("saved widget execution state")
+        issues.append("widget state requires a separate publication review")
+    # Aggregate schemas may mention target_record_id; actual per-flight records
+    # remain prohibited. Static checks complement the aggregate-only CI replay.
+    text = json.dumps(notebook, ensure_ascii=False)
+    for name, pattern in [
+        ("absolute local path", r"\b[A-Za-z]:[\\/]|/(?:Users|home)/"),
+        ("credential", r"\b(?:ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|AKIA[A-Z0-9]{16})\b|-----BEGIN (?:RSA |OPENSSH )?PRIVATE KEY-----"),
+    ]:
+        if re.search(pattern, text):
+            issues.append(f"potential {name}; inspect and remove before publication")
     return issues
 
 
@@ -60,7 +72,12 @@ def prepare(root=ROOT, *, write=False, staged=False):
         )
         notebook = json.loads(raw)
         issues = execution_issues(notebook)
-        if not issues:
+        has_execution = any(
+            cell.get("outputs") or cell.get("execution_count") is not None
+            or "execution" in cell.get("metadata", {})
+            for cell in notebook["cells"] if cell["cell_type"] == "code"
+        ) or "widgets" in notebook.get("metadata", {})
+        if not issues and not (write and has_execution):
             continue
         if not write:
             failed = True
@@ -78,10 +95,11 @@ def prepare(root=ROOT, *, write=False, staged=False):
         print(f"Cleared {relative}; executed backup: {backup.relative_to(root)}")
     if failed:
         print(
-            "Source notebooks must have cleared execution artifacts. Run "
-            "python scripts/prepare_analysis_notebooks.py --write, inspect the "
-            "changes, then git add the notebooks. Cell source and saved Markdown "
-            "results are preserved. CI will still execute both notebooks afresh."
+            "Saved public aggregate outputs are allowed. Fix execution errors, "
+            "finish all cells, or remove private content, then stage the notebook "
+            "again. Optional --write archives and clears execution artifacts; "
+            "it does not repair code or remove private content from sources. "
+            "CI still executes both notebooks afresh."
         )
     return not failed
 

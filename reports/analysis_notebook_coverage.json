@@ -78,21 +78,23 @@
   "notebooks": [
     {
       "code_cells": 10,
-      "executed_sha256": "b059f3f9a81eacd87c7c7d4f839455cfb8870d40a169f79b781f78dfde0a6736",
+      "executed_sha256": "73588fe0a2e747f4b626d09ac9404b050abdd9141e4d66240851b737681488f1",
       "figures": 44,
       "notebook": "notebooks/03_classical_models_analysis.ipynb",
-      "source_sha256": "dcb6b4697cc76f8fed4c92f0b18ead93a24c00fae39e1f85f881aea2ee138fed",
+      "published_output_count": 67,
+      "source_sha256": "aa1e880f58cb406e84df7595ff4039ece980f8317a14f0750ea05cd2780d856f",
       "tracebacks": 0
     },
     {
       "code_cells": 4,
-      "executed_sha256": "eac6b71e7e3a82eabdfa940566146d582d27e12352e4e6e7243d3ae268477206",
+      "executed_sha256": "0f78b4bf4b63fdb40ffc2cf7fb27d18d5f0347a8cb7d5d77b04a140a2499ba7d",
       "figures": 4,
       "notebook": "notebooks/04_weather_mlp_analysis.ipynb",
-      "source_sha256": "62e3ab8ebbbb84441a9359a8f6eb341ff40304d74e8b420cc49d3e8a7f482c9d",
+      "published_output_count": 51,
+      "source_sha256": "b972b4a7adaabf6f30f775ca00c52efb093365bab36445b69a848831f8793bbe",
       "tracebacks": 0
     }
   ],
-  "scope": "All completed experiment families; source outputs cleared; full aggregate tables and saved fit-level/class tables",
+  "scope": "All completed experiment families; published aggregate outputs allowed; independent execution from cleared in-memory copies",
   "status": "passed"
 }

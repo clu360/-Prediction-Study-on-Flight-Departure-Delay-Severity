@@ -11,7 +11,7 @@ import shutil
 import tempfile
 import nbformat
 from nbclient import NotebookClient
-from prepare_analysis_notebooks import prepare
+from prepare_analysis_notebooks import clear_execution, prepare
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -98,10 +98,11 @@ def validate(kernel="flight-delay-phase3"):
     records = []
     for name in ["03_classical_models_analysis.ipynb", "04_weather_mlp_analysis.ipynb"]:
         path = ROOT / "notebooks" / name
-        source = nbformat.read(path, as_version=4)
+        saved = nbformat.read(path, as_version=4)
+        # Published outputs remain in the tracked file. Independently rerun a
+        # clean in-memory copy so stale outputs cannot satisfy execution checks.
+        source = clear_execution(saved)
         code = [cell for cell in source.cells if cell.cell_type == "code"]
-        if not all(not cell.outputs and cell.execution_count is None for cell in code):
-            raise ValueError(f"Execution artifacts appeared after preflight: {path}")
         assert all(
             ".fit(" not in cell.source and "fit_transform" not in cell.source
             for cell in code
@@ -133,6 +134,7 @@ def validate(kernel="flight-delay-phase3"):
                 executed_sha256=sha(target),
                 code_cells=len(code),
                 figures=images,
+                published_output_count=sum(len(cell.get("outputs", [])) for cell in saved.cells),
                 tracebacks=0,
             )
         )
@@ -159,13 +161,18 @@ def validate(kernel="flight-delay-phase3"):
             for name in ["phase3", "phase4", "mlp_source"]
             for p in sorted((ROOT / "reports" / name).glob("*.md"))
         },
-        scope="All completed experiment families; source outputs cleared; full aggregate tables and saved fit-level/class tables",
+        scope="All completed experiment families; published aggregate outputs allowed; independent execution from cleared in-memory copies",
     )
     target = ROOT / "reports/analysis_notebook_coverage.json"
     target.write_bytes((json.dumps(coverage, indent=2, sort_keys=True) + "\n").encode())
     phase3 = ROOT / "reports/phase3/notebook_validation.json"
     evidence = json.loads(phase3.read_text(encoding="utf-8"))
     evidence.update(
+        source_outputs_cleared=not any(
+            cell.get("outputs") or cell.get("execution_count") is not None
+            for cell in nbformat.read(ROOT / records[0]["notebook"], as_version=4).cells
+            if cell.cell_type == "code"
+        ),
         final_source_sha256=records[0]["source_sha256"],
         executed_notebook_sha256=records[0]["executed_sha256"],
         cross_phase_notebook_coverage="reports/analysis_notebook_coverage.json",

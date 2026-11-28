@@ -41,22 +41,39 @@ def write_pair(root, value):
         path.write_text(json.dumps(value), encoding="utf-8")
 
 
-@pytest.mark.parametrize("artifact", ["outputs", "count", "timing", "widgets"])
-def test_check_rejects_execution_artifacts_without_rewriting(tmp_path, capsys, artifact):
+@pytest.mark.parametrize("artifact", ["error", "incomplete", "widgets", "path", "credential"])
+def test_check_rejects_publication_issues_without_rewriting(tmp_path, capsys, artifact):
     value = notebook()
     cell = value["cells"][1]
-    if artifact == "outputs":
-        cell["outputs"] = [{"output_type": "error", "ename": "RuntimeError"}]
-    elif artifact == "count":
+    if artifact == "error":
         cell["execution_count"] = 1
-    elif artifact == "timing":
-        cell["metadata"]["execution"] = {"started": "example"}
-    else:
+        cell["outputs"] = [{"output_type": "error", "ename": "RuntimeError"}]
+    elif artifact == "incomplete":
+        cell["outputs"] = [{"output_type": "stream", "text": "results"}]
+    elif artifact == "widgets":
         value["metadata"]["widgets"] = {"state": "example"}
+    elif artifact == "path":
+        cell["source"] = ["print('C:/Users/example/private')"]
+    else:
+        cell["source"] = ["token = 'ghp_" + "x" * 30 + "'"]
     write_pair(tmp_path, value)
     before = [(tmp_path / p).read_bytes() for p in PREPARATION.NOTEBOOKS]
     assert not PREPARATION.prepare(tmp_path)
     assert "--write" in capsys.readouterr().out
+    assert before == [(tmp_path / p).read_bytes() for p in PREPARATION.NOTEBOOKS]
+
+
+def test_public_tables_and_figures_are_accepted_without_clearing(tmp_path):
+    value = notebook()
+    value["cells"][1].update(execution_count=5, outputs=[
+        {"output_type": "display_data", "data": {
+            "text/plain": "Macro-F1: 0.6601", "image/png": "example-image"
+        }, "metadata": {}}
+    ])
+    value["cells"][1]["metadata"]["execution"] = {"started": "example"}
+    write_pair(tmp_path, value)
+    before = [(tmp_path / p).read_bytes() for p in PREPARATION.NOTEBOOKS]
+    assert PREPARATION.prepare(tmp_path)
     assert before == [(tmp_path / p).read_bytes() for p in PREPARATION.NOTEBOOKS]
 
 
@@ -89,6 +106,7 @@ def test_staged_check_reads_index_not_unstaged_worktree(tmp_path):
     git("init")
     dirty = notebook()
     dirty["cells"][1]["execution_count"] = 2
+    dirty["cells"][1]["outputs"] = [{"output_type": "error", "ename": "RuntimeError"}]
     write_pair(tmp_path, dirty)
     git("add", "notebooks")
     write_pair(tmp_path, notebook())

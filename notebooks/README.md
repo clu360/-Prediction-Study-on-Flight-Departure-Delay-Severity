@@ -1,18 +1,20 @@
 # Analysis notebooks
 
-After running either tracked notebook in VS Code, prepare it before committing:
+Executed notebooks with public aggregate tables and figures may be committed.
+After running all cells in VS Code, check them before staging:
 
 ```sh
-python scripts/prepare_analysis_notebooks.py --write
 python scripts/prepare_analysis_notebooks.py
 ```
 
-The first command saves the exact executed notebook under ignored
-`data/model_outputs/analysis_notebook_checks/` before clearing outputs, counters,
-execution timing and widget state. It preserves all code and Markdown, including
-saved result tables. Review and stage the cleaned notebook afterward. The second
-command checks without modifying files. It also runs early in CI; CI still runs
-the full tests and executes both notebooks again against public aggregates.
+The command preserves outputs and rejects saved errors, incomplete executions,
+obvious absolute local paths and credential patterns, and unreviewed widget state.
+The notebooks must contain aggregates only; private flight records and prediction
+rows remain excluded. Static checks supplement review and the independent
+aggregate-only notebook execution in CI; they are not a general secret scanner.
+For an optional clean source copy, `--write` archives the exact executed bytes
+under ignored `data/model_outputs/analysis_notebook_checks/` before clearing
+execution artifacts. Cleanup is not required for publishing successful results.
 
 To enable the supplied local commit guard once per clone:
 
@@ -20,10 +22,10 @@ To enable the supplied local commit guard once per clone:
 git config core.hooksPath .githooks
 ```
 
-The hook checks the actual staged notebook blobs and rejects saved execution
-artifacts with the repair command. It never automatically stages files. A clean
-working copy does not fix an already-staged executed notebook: run `git add` again
-after cleaning. Keep interactive rendered copies under ignored `data/`.
+The hook checks the actual staged notebook blobs and never automatically stages
+files. After fixing a rejected notebook, run `git add` again. Saved outputs do not
+replace validation: CI executes a cleared in-memory copy of both notebooks and
+fails on execution errors. It does not overwrite the published notebook files.
 
 | Notebook | Completed study coverage |
 |---|---|
@@ -40,6 +42,6 @@ python scripts/phase4_build_notebook.py
 python scripts/validate_analysis_notebooks.py
 ```
 
-Validation runs from an isolated checkout containing public aggregates only. Rendered copies, including figures, are saved under ignored `data/model_outputs/analysis_notebook_checks/`; tracked notebooks retain cleared execution outputs and no private data. [Coverage and execution evidence](../reports/analysis_notebook_coverage.json) records input/source/output hashes and completed-run counts.
+Validation runs from an isolated checkout containing public aggregates only. Fresh rendered verification copies are saved under ignored `data/model_outputs/analysis_notebook_checks/`; tracked notebooks may retain reviewed aggregate outputs and contain no private data. [Coverage and execution evidence](../reports/analysis_notebook_coverage.json) records published-file and verification-output hashes and completed-run counts.
 
 The source-input detail aggregate can be regenerated from existing private frozen predictions using `python scripts/export_source_mlp_details.py`. It checks the existing 24 fits and 72 per-seed metric records, without training or changing headline results. Weather, weighting, representation and the CDF baseline amendments retain their documented exploratory/post-holdout scope.

@@ -1,6 +1,7 @@
 from pathlib import Path
 import json
 import subprocess
+import sys
 import numpy as np
 import pytest
 from scipy.sparse import csr_matrix
@@ -111,11 +112,13 @@ def test_notebook_analysis_only_and_no_private_outputs():
         and "build_fold" not in source
     )
     assert "data/features" not in source and "model_outputs" not in source
-    assert all(
-        not c.get("outputs") and c.get("execution_count") is None
-        for c in notebook["cells"]
-        if c["cell_type"] == "code"
+    # Public aggregate outputs are now explicitly authorized. Enforce actual
+    # publication safety rather than using empty outputs as its proxy.
+    published = subprocess.run(
+        [sys.executable, str(root / "scripts/prepare_analysis_notebooks.py")],
+        cwd=root, capture_output=True, text=True,
     )
+    assert published.returncode == 0, published.stdout + published.stderr
     result = subprocess.run(
         [
             "git",
