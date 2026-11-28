@@ -1,6 +1,7 @@
 """Build and optionally execute Phase IV analysis using only published aggregates."""
 
 import argparse
+import base64
 import csv
 import json
 import re
@@ -469,16 +470,59 @@ moderate and severe. Every original Phase IV and fixed/tuned source-input fit
 has its own November, December and pooled matrix. Seed columns are separate
 models, not an ensemble or a sum across repeated observations.
 
-The first matrix highlights tuned source-input MLP-A, G1+G2+G3, seed 6740,
+The first figure compares the three weather models on November 2025, seed 6740:
+XGBoost-weather, original one-hot MLP-C, and tuned source-input MLP-C. All use
+G1+G2+G3+G4 (25 source predictors) and ordinary evaluation metrics. The MLP-C
+arms use unweighted training loss. Their original/tuned training settings differ;
+this comparison does not isolate embeddings alone.
+
+A subsequent standalone matrix retains tuned source-input MLP-A, G1+G2+G3, seed 6740,
 November 2025 frozen holdout. This is a specified reporting example, not a new
 holdout-based model-selection decision."""),
         nbf.v4.new_code_cell("""details_path = phase4 / 'metric_details.json'
 details = json.loads(details_path.read_text(encoding='utf-8')) if details_path.exists() else {}
 source_detail_path = source_reports / 'metric_details.json'
 source_details = json.loads(source_detail_path.read_text(encoding='utf-8')) if source_detail_path.exists() else {}
+weather_comparison = [
+    (name, values) for name, values in [
+        ('XGBoost + weather', details.get('XGB-weather/6740/11/overall')),
+        ('MLP-C one-hot + weather', details.get('MLP-C/6740/11/overall')),
+        ('MLP-C source inputs tuned + weather', source_details.get('G1_G2_G3_G4/tuned/MLP-C/6740/11')),
+    ] if values is not None
+]
+if weather_comparison:
+    assert len(weather_comparison) == 3, 'Incomplete weather-model comparison'
+    display(Markdown('### Weather models / G1+G2+G3+G4 / seed 6740 / November 2025 frozen holdout'))
+    fig, axes = plt.subplots(1, 3, figsize=(16, 5), layout='constrained')
+    weather_classes = []
+    for ax, (name, values) in zip(axes, weather_comparison):
+        counts = np.asarray(values['confusion_matrix'])
+        assert np.array_equal(counts.sum(axis=1), [426928, 63801, 29242])
+        assert np.array_equal(counts.sum(axis=1), values['support'])
+        ax.imshow(counts, cmap='Blues')
+        ax.set(title=name, xlabel='Predicted class', ylabel='Observed class',
+            xticks=range(3), yticks=range(3), xticklabels=['Minimal','Moderate','Severe'],
+            yticklabels=['Minimal','Moderate','Severe'])
+        for observed in range(3):
+            for predicted in range(3):
+                ax.text(predicted, observed, format(counts[observed, predicted], ','),
+                    ha='center', va='center', fontsize=9,
+                    color='white' if counts[observed, predicted] > counts.max()/2 else 'black')
+        weather_classes.extend(dict(model=name, severity=label, precision=values['precision'][i],
+            recall=values['recall'][i], f1=values['f1'][i], support=values['support'][i])
+            for i, label in enumerate(['Minimal','Moderate','Severe']))
+    fig.suptitle('Weather models / G1+G2+G3+G4 / seed 6740 / November 2025 frozen holdout')
+    plt.show(); plt.close(fig)
+    table(weather_classes, ['model','severity','precision','recall','f1','support'])
+    table([dict(model=name, seed=6740, month='2025-11', n=values['n'],
+                accuracy=values['accuracy'], macro_f1=values['macro_f1'],
+                log_loss=values['log_loss'], brier=values['brier'])
+           for name, values in weather_comparison],
+          ['model','seed','month','n','accuracy','macro_f1','log_loss','brier'])
 focus_key = 'G1_G2_G3/tuned/MLP-A/6740/11'
 focus = source_details.get(focus_key)
 if focus:
+    # Prior non-weather example retained below the requested weather comparison.
     display(Markdown('### Tuned source-input MLP-A / G1+G2+G3 / seed 6740 / November frozen holdout'))
     counts = np.asarray(focus['confusion_matrix'])
     assert np.array_equal(counts.sum(axis=1), focus['support'])
@@ -624,9 +668,14 @@ if comparisons:
     table(comparisons, ['month', 'arm', 'reference', 'metric', 'raw_difference'])"""),
             markdown("""## Calibration and probability distributions
 
-Calibration compares mean severe probability with observed severe frequency within each bin. The argmax severe share is the proportion classified as severe. The precision–recall curves are saved numerical aggregates. Factorial contrasts are raw model-minus-comparator differences, including for log loss."""),
+Calibration compares each class's predicted probability with its observed frequency within each bin. The focused weather figures use blue/minimal, orange/moderate and green/severe curves, with observed proportions, mean probabilities and argmax shares alongside. The first three figures compare XGBoost-weather, original one-hot MLP-C and tuned source-input MLP-C on November 2025, seed 6740. Precision–recall curves remain in the numerical aggregates. Factorial contrasts are raw model-minus-comparator differences, including for log loss."""),
             code("""details_path = phase4 / 'metric_details.json'
 details = json.loads(details_path.read_text(encoding='utf-8')) if details_path.exists() else {}
+if weather_comparison:
+    display(Markdown('### Weather models: calibration and class distributions / seed 6740 / November 2025'))
+    for name, values in weather_comparison:
+        plot_single_model_diagnostics(values,
+            name + ' / G1+G2+G3+G4 / seed 6740 / November 2025 frozen holdout')
 if focus:
     plot_probability_diagnostics([('MLP-A/tuned/6740', focus)],
         'Tuned source-input MLP-A / G1+G2+G3 / seed 6740 / November 2025 frozen holdout')
@@ -668,13 +717,43 @@ for name in ('research_question_summary.md', 'PHASE4_VALIDATION.md'):
     return complete(notebook)
 
 
+def export_weather_figures(notebook, destination):
+    """Export the requested weather comparison from verified saved outputs."""
+    destination.mkdir(parents=True, exist_ok=True)
+    sections = {
+        cell.source.splitlines()[0]: notebook.cells[index + 1]
+        for index, cell in enumerate(notebook.cells[:-1])
+        if cell.cell_type == "markdown"
+    }
+    for heading, filenames in [
+        ("## Confusion matrices", ["weather_confusion_matrices_november_seed6740.png"]),
+        ("## Calibration and probability distributions", [
+            "weather_xgboost_calibration_distributions_november_seed6740.png",
+            "weather_mlp_onehot_calibration_distributions_november_seed6740.png",
+            "weather_mlp_source_tuned_calibration_distributions_november_seed6740.png",
+        ]),
+    ]:
+        images = [item["data"]["image/png"] for item in sections[heading].get("outputs", [])
+                  if "image/png" in item.get("data", {})]
+        if len(images) < len(filenames):
+            raise ValueError("Execute and publish the updated notebook before exporting figures")
+        for name, encoded in zip(filenames, images):
+            (destination / name).write_bytes(base64.b64decode("".join(encoded)))
+            print(f"Exported {name}")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--execute", type=Path, help="Write the executed notebook to this path"
     )
     parser.add_argument("--aggregate-root", type=Path, default=ROOT)
+    parser.add_argument("--export-weather-figures", type=Path,
+                        help="Export the four focused weather PNGs from the saved notebook; no execution")
     args = parser.parse_args()
+    if args.export_weather_figures:
+        export_weather_figures(nbf.read(NOTEBOOK, as_version=4), args.export_weather_figures)
+        return
     notebook = build()
     if args.execute:
         notebook = nbf.read(NOTEBOOK, as_version=4)

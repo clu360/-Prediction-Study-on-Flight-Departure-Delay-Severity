@@ -50,6 +50,13 @@ aggregate outputs after rebuilding, use
 `python scripts/validate_analysis_notebooks.py --publish`; without `--publish`,
 validation leaves the tracked notebook bytes unchanged.
 
+The weather notebook starts its diagnostic sections with a matched November 2025,
+seed-6740 comparison of XGBoost-weather, original one-hot MLP-C and tuned
+source-input MLP-C. All three use the 25 G1–G4 source predictors. Their confusion
+matrices are together in one figure; each model has a separate paired
+calibration/class-distribution figure in the following cell. The two MLPs use
+ordinary training loss; their training settings differ as documented.
+
 Validation runs from an isolated checkout containing public aggregates only. Fresh rendered verification copies are saved under ignored `data/model_outputs/analysis_notebook_checks/`; tracked notebooks may retain reviewed aggregate outputs and contain no private data. [Coverage and execution evidence](../reports/analysis_notebook_coverage.json) records published-file and verification-output hashes and completed-run counts.
 
 The source-input detail aggregate can be regenerated from existing private frozen predictions using `python scripts/export_source_mlp_details.py`. It checks the existing 24 fits and 72 per-seed metric records, without training or changing headline results. Weather, weighting, representation and the CDF baseline amendments retain their documented exploratory/post-holdout scope.

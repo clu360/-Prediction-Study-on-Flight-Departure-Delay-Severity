@@ -110,4 +110,8 @@ def test_confusion_matrices_are_separate_from_probability_diagnostics():
         else:
             assert "source_details" in matrix_code and "seed" in matrix_code
             assert "G1_G2_G3/tuned/MLP-A/6740/11" in matrix_code
+            for key in ["XGB-weather/6740/11/overall", "MLP-C/6740/11/overall",
+                        "G1_G2_G3_G4/tuned/MLP-C/6740/11"]:
+                assert key in matrix_code
+            assert "weather_comparison" in probability_code
             assert "plot_probability_diagnostics" in probability_code
