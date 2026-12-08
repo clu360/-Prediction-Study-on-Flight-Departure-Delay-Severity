@@ -2,6 +2,8 @@
 
 Team: Caleb Lu, Ho Young Lee, Christopher Yi.
 
+[Read the final project report (PDF)](reports/ISYE_6740_Project_Report.pdf)
+
 Phase 1 implements deterministic preprocessing of the twelve 2025 **BTS Reporting Carrier** monthly exports. Phase II constructs three causal feature groups and fold-aware sparse numerical matrices on the unchanged cohort. Phase III adds classical-model tuning and frozen holdout evaluation; actual run status is recorded in `reports/phase3/PHASE3_VALIDATION.md`. Phase IV adds the weather and MLP protocol described in [the Phase IV execution guide](docs/phase4_execution.md).
 
 ## Install and run
